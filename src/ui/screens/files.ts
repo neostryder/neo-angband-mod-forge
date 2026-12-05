@@ -31,6 +31,7 @@
  * you type. The wizard is still the way in. This is the door at the far end of it.
  */
 
+import type { PackSetting } from "@rpgm-tools/neo-angband-mod-sdk";
 import { fill, h, setText } from "../dom.js";
 import { codeEditor, findingRow, problemRow } from "../editor.js";
 import type { CodeEditor } from "../editor.js";
@@ -57,17 +58,31 @@ import { openDraft } from "../store.js";
 import { asideSection, button, empty, fillList, listRow } from "../widgets.js";
 import type { View, Workshop } from "../view.js";
 
+export const PLUGIN_STARTER_SETTING: PackSetting = {
+  id: "log-known-unique-kills",
+  title: "Log known unique kills",
+  description: "Logs the known unique kill count at plugin startup when player read access is granted.",
+  min: 0,
+  max: 1,
+  step: 1,
+  default: 1,
+  requiresReload: true,
+};
+
 /** JSDoc supplies SDK types while the folder loader receives plain JavaScript. */
 export const PLUGIN_TEMPLATE_API2 = `/*
  * Check ok before reading the known world view. Its player data is available with state:player.read.
  */
 /** @import { Api2ModDefinition } from "@rpgm-tools/neo-angband-mod-sdk" */
+let logKnownUniqueKills = true;
+
 /** @type {Api2ModDefinition} */
 export default {
   api: ">=2.4.0 <3.0.0",
 
   hooks({ settings }) {
-    // The host resolves manifest settings before it asks which hooks to install.
+    // The default keeps the log on if the manifest omits the setting.
+    logKnownUniqueKills = (settings["${PLUGIN_STARTER_SETTING.id}"] ?? ${PLUGIN_STARTER_SETTING.default}) !== 0;
     return {};
   },
 
@@ -79,7 +94,7 @@ export default {
     }
     mod.meta.log("hello from a hand-written plugin");
     const player = world.value.player;
-    if (player !== null) mod.meta.log("Known unique kills: " + player.slainUniques.length);
+    if (logKnownUniqueKills && player !== null) mod.meta.log("Known unique kills: " + player.slainUniques.length);
   },
 
   stop() {},
@@ -113,12 +128,15 @@ export function filesScreen(shop: Workshop, path: string, line?: number): View {
   const size = h("div", { class: "mb-why" });
   const newName = h("input", { type: "text", class: "mb-mono", placeholder: "lib/dice.js", spellcheck: false });
   const newProblem = h("div", { class: "mb-why" });
+  const startPlugin = () => shop.acts.createFile(PLUGIN, PLUGIN_TEMPLATE_API2, PLUGIN_STARTER_SETTING);
   const add = button({
     label: "Add it",
     tiny: true,
     tip: "Adds a file to the mod. Use a slash to put it in a folder or enter plugin.js to start a plugin.",
     onClick: () => {
-      shop.acts.createFile(newName.value.trim(), newName.value.trim() === PLUGIN ? PLUGIN_TEMPLATE_API2 : "");
+      const path = newName.value.trim();
+      if (path === PLUGIN) startPlugin();
+      else shop.acts.createFile(path);
       newName.value = "";
     },
   });
@@ -126,7 +144,7 @@ export function filesScreen(shop: Workshop, path: string, line?: number): View {
     label: `Start a ${PLUGIN}`,
     tiny: true,
     tip: "Adds a typed JavaScript starter that reads the known world and carries its API range into the manifest.",
-    onClick: () => shop.acts.createFile(PLUGIN, PLUGIN_TEMPLATE_API2),
+    onClick: startPlugin,
   });
   const apiNote = h(
     "div",

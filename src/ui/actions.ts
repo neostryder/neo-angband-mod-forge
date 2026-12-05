@@ -12,6 +12,7 @@
  * that edited state directly would be a screen whose changes were never checked.
  */
 
+import type { PackSetting } from "@rpgm-tools/neo-angband-mod-sdk";
 import type { AuthoringApi, ComposedRecords, EmittedFile, FieldOp, JsonRecord, JsonValue } from "../host/authoring.js";
 import type { Seams } from "../host/seams.js";
 import type { Change, Draft } from "../model/draft.js";
@@ -478,13 +479,20 @@ export class Actions {
   }
 
   /** Start a new file of the author's own. Refused for a path the game would not take. */
-  createFile(path: string, contents = ""): void {
-    const draft = openDraft(this.deps.store.get());
+  createFile(path: string, contents = "", setting?: PackSetting): void {
+    let draft = openDraft(this.deps.store.get());
     if (!draft) return;
     const problem = pathProblem(this.deps.api, draft, path);
     if (problem !== undefined) {
       this.notice(problem, "bad");
       return;
+    }
+    if (setting !== undefined) {
+      const manifest = manifestFor(draft);
+      const settings = manifest.settings ?? [];
+      if (!settings.some(({ id }) => id === setting.id) && !manifest.rules?.some(({ flag }) => flag === setting.id)) {
+        draft = { ...draft, manifestExtras: { ...draft.manifestExtras, settings: [...settings, setting] } };
+      }
     }
     const outcome = writeFileText(this.deps.api, draft, path, contents);
     if (!outcome.ok) {

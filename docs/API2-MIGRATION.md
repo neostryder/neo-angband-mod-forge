@@ -6,7 +6,7 @@ ModForge is the first-party workshop where players build Neo Angband mods, and o
 
 ModForge's own code runs on mod API 2. `plugin.ts` default-exports an `Api2ModDefinition` with `start` and `stop`, and the manifest names `>=2.0.0 <3.0.0` with an engine floor of 1.23.0-beta.1, the first build that runs an API 2 definition from a mod folder.
 
-A generated manifest is a schema 2 document with an `api` range. The file screen's `plugin.js` starter uses JSDoc to type its `Api2ModDefinition`, so authors can check the JavaScript with TypeScript. The starter shows the hook context's `settings` record and checks the result of `mod.view.world()` before reading it. When a draft's script is API 2, the review screen says so and notes that it needs a game that runs it.
+A generated manifest is a schema 2 document with an `api` range. The file screen's `plugin.js` starter uses JSDoc to type its `Api2ModDefinition`, so authors can check the JavaScript with TypeScript. The hook reads `log-known-unique-kills` from `settings` and defaults to logging the count. The starter checks the result of `mod.view.world()` before reading it. When a draft's script is API 2, the review screen says so and notes that it needs a game that runs it.
 
 The workshop's authoring loop has API 2 calls for the authoring library, the composed records, the debug commands, loading a mod for one session, reloading into it, and a page to draw on. Forking from a repository still lacks a read-only file seam. The published SDK builder also accepts only one base pack, so review reports `project/unloadable` for dependencies on another installed mod. [ENGINE_SEAMS.md](ENGINE_SEAMS.md) records those limits.
 
