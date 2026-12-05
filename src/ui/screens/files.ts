@@ -12,7 +12,7 @@
  * things the wizard screens cannot do are ordinary here:
  *
  *  1. A SCRIPT. The workshop starts `plugin.js` from a working entry template, for
- *     mod API 1 or mod API 2, and an author writes the behaviour from there. A
+ *     mod API 2, and an author writes the behaviour from there. A
  *     hand-written ES module needs no build step at all. The manifest picks up the
  *     plugin facet, the runtime and the API range the script names on its own,
  *     because a mod that ships code without declaring it installs, loads and does
@@ -57,41 +57,19 @@ import { openDraft } from "../store.js";
 import { asideSection, button, empty, fillList, listRow } from "../widgets.js";
 import type { View, Workshop } from "../view.js";
 
-/**
- * A starting point for an API 1 script, so a mod that has to run on a game older
- * than 1.23.0-beta.1 is not a blank page. The "Start an API 1 plugin.js" button uses it;
- * the plain "Start" button and a typed `plugin.js` use the API 2 template.
+/** JSDoc supplies SDK types while the folder loader receives plain JavaScript. */
+export const PLUGIN_TEMPLATE_API2 = `/*
+ * Check ok before reading the known world view. Its player data is available with state:player.read.
  */
-export const PLUGIN_TEMPLATE = `/*
- * The entry point, written for mod API 1.
- *
- * No imports: a module loaded from a mod folder cannot resolve a package by name.
- * What the plugin works with arrives in the ctx argument the game passes in.
- */
+/** @import { Api2ModDefinition } from "@rpgm-tools/neo-angband-mod-sdk" */
+/** @type {Api2ModDefinition} */
 export default {
-  api: 1,
+  api: ">=2.4.0 <3.0.0",
 
-  hooks(ctx) {
-    ctx.log?.("hello from a hand-written plugin");
+  hooks({ settings }) {
+    // The host resolves manifest settings before it asks which hooks to install.
     return {};
   },
-};
-`;
-
-/**
- * A starting point for an API 2 script: a definition with `start` and `stop`,
- * where every call answers with a result instead of throwing. It is the template
- * the plain "Start" button and a typed `plugin.js` use, because the game's folder
- * loader runs an API 2 definition from 1.23.0-beta.1 on.
- */
-export const PLUGIN_TEMPLATE_API2 = `/*
- * The entry point, written for mod API 2.
- *
- * Every call on mod answers with a result and never throws for a refusal. Check
- * ok, and read reason when it is false.
- */
-export default {
-  api: ">=2.0.0 <3.0.0",
 
   async start(mod) {
     const world = await mod.view.world();
@@ -100,6 +78,8 @@ export default {
       return;
     }
     mod.meta.log("hello from a hand-written plugin");
+    const player = world.value.player;
+    if (player !== null) mod.meta.log("Known unique kills: " + player.slainUniques.length);
   },
 
   stop() {},
@@ -136,7 +116,7 @@ export function filesScreen(shop: Workshop, path: string, line?: number): View {
   const add = button({
     label: "Add it",
     tiny: true,
-    tip: "Makes an empty file of your own in the mod folder. A path with a slash in it puts the file in a folder.",
+    tip: "Adds a file to the mod. Use a slash to put it in a folder or enter plugin.js to start a plugin.",
     onClick: () => {
       shop.acts.createFile(newName.value.trim(), newName.value.trim() === PLUGIN ? PLUGIN_TEMPLATE_API2 : "");
       newName.value = "";
@@ -145,25 +125,13 @@ export function filesScreen(shop: Workshop, path: string, line?: number): View {
   const plugin = button({
     label: `Start a ${PLUGIN}`,
     tiny: true,
-    tip:
-      "Writes a working API 2 entry point with nothing in it yet, so a mod that runs code is one file away. The " +
-      "manifest gets the plugin facet and the API 2 range with it, since a mod that ships code without declaring " +
-      "it installs and then does nothing.",
+    tip: "Adds a typed JavaScript starter that reads the known world and carries its API range into the manifest.",
     onClick: () => shop.acts.createFile(PLUGIN, PLUGIN_TEMPLATE_API2),
-  });
-  const pluginApi1 = button({
-    label: `Start an API 1 ${PLUGIN}`,
-    tiny: true,
-    tip:
-      "Writes an entry point for mod API 1 instead, and the manifest names the API 1 range. Use it for a mod " +
-      "that has to run on a game older than 1.23.0-beta.1.",
-    onClick: () => shop.acts.createFile(PLUGIN, PLUGIN_TEMPLATE),
   });
   const apiNote = h(
     "div",
     { class: "mb-why" },
-    "A new plugin.js is written for mod API 2, which the game runs from 1.23.0-beta.1 on. An API 1 script still loads, " +
-      "and is the choice for a mod that has to run on an older game.",
+    "A new plugin.js needs mod API 2.4 or later in the API 2 series.",
   );
   const api2Docs = button({
     label: "Read about API 2",
@@ -218,8 +186,7 @@ export function filesScreen(shop: Workshop, path: string, line?: number): View {
     list,
     h("div", { class: "mb-ed-new" }, newName, add),
     newProblem,
-    h("div", { class: "mb-row-actions" }, plugin, pluginDocs),
-    h("div", { class: "mb-row-actions" }, pluginApi1, api2Docs),
+    h("div", { class: "mb-row-actions" }, plugin, pluginDocs, api2Docs),
     apiNote,
     loadRow,
     h("div", { class: "mb-row-actions" }, searchAll),

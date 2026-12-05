@@ -10,7 +10,7 @@ In ModForge, click **Review it** to read errors, warnings, and hints. Set a repo
 
 ## Check a repository
 
-Add the published `@rpgm-tools/neo-angband-mod-sdk` as a development dependency. SDK 1.23.0-beta.4 carries mod API 2.1.0. Run these commands in the mod repository with PowerShell 7 (pwsh):
+Add the published `@rpgm-tools/neo-angband-mod-sdk` as a development dependency. SDK 1.23.0-beta.5 carries mod API 2.7.0. Run these commands in the mod repository with PowerShell 7 (pwsh):
 
 ```powershell
 pnpm exec neo-angband-mod-build --root .
@@ -18,6 +18,8 @@ pnpm exec neo-angband-mod-check .
 ```
 
 Skip the builder step if you wrote `plugin.js` by hand. Run the repository's tests and typecheck too. The checker looks at requirements, undeclared context reads, dangling references, and record findings. It takes a folder or a zip, uses the current directory when you give no path, and prints a JSON report with `--json`. Exit code 0 means no blocking finding, 1 means at least one blocking finding, and 2 means the checker could not read the path.
+
+The 1.23.0-beta.5 checker reports `checks/manifest-fields` for schema 2 content-only manifests that declare `runtime: "data"`. The SDK's manifest reader accepts that runtime.
 
 When `@rpgm-tools/neo-angband-content` is installed, the checker composes your mod against it. If that package is missing, pass `--base <dir>` with a pinned content pack. Patches and cross-pack references are only verified to compose when the check runs against base content. [Plugin testing](PLUGIN_TESTING.md) covers composition and behavior tests against the public packages.
 
