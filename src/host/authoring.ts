@@ -17,6 +17,8 @@
  * the stub and fails against the real thing.
  */
 
+import type { PackSetting } from "@rpgm-tools/neo-angband-mod-sdk";
+
 /* ------------------------------------------------------------------ *
  * The data shapes                                                     *
  * ------------------------------------------------------------------ */
@@ -210,6 +212,7 @@ export interface PackManifest {
   /** How the mod runs: "data" with no code, or "in-process" for a `plugin.js`. */
   runtime?: "data" | "in-process" | "worker";
   rules?: PackRule[];
+  settings?: PackSetting[];
   group?: string;
   affectsGameplay?: boolean;
   description?: string;

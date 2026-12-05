@@ -12,7 +12,7 @@ import type { Api2ModDefinition, Api2Result, ModApi2 } from "@rpgm-tools/neo-ang
 import { emitDraft } from "../../model/build.js";
 import { newDraft } from "../../model/draft.js";
 import { scriptApi } from "../../model/manifest-doc.js";
-import { PLUGIN_TEMPLATE_API2 } from "./files.js";
+import { PLUGIN_STARTER_SETTING, PLUGIN_TEMPLATE_API2 } from "./files.js";
 
 /** The template's default export, evaluated the way a module body would be. */
 function definition(source: string): Api2ModDefinition {
@@ -29,7 +29,6 @@ describe("the API 2 template", () => {
     expect(sdk.apiRangeVerdict(plugin.api, "2.4.0").ok).toBe(true);
     expect(sdk.apiRangeVerdict(plugin.api).ok).toBe(true);
     expect(scriptApi(PLUGIN_TEMPLATE_API2).range).toBe(plugin.api);
-    expect(plugin.hooks?.({ id: "starter", flags: {}, settings: { example: 3 } })).toEqual({});
   });
 
   it("logs and stops when the world cannot be read, instead of throwing", async () => {
@@ -56,8 +55,13 @@ describe("the API 2 template", () => {
     expect(lines).toEqual(["hello from a hand-written plugin"]);
   });
 
-  it("logs the known unique kill count when the world includes the player view", async () => {
+  it.each([
+    { choice: "missing", settings: {}, logCount: true },
+    { choice: "enabled", settings: { "log-known-unique-kills": 1 }, logCount: true },
+    { choice: "disabled", settings: { "log-known-unique-kills": 0 }, logCount: false },
+  ])("uses the $choice setting for the known unique kill log", async ({ settings, logCount }) => {
     const plugin = definition(PLUGIN_TEMPLATE_API2);
+    plugin.hooks?.({ id: "starter", flags: {}, settings });
     const lines: string[] = [];
     const player = { slainUniques: [{ raceIndex: 1, name: "Grip" }] };
     const mod = {
@@ -65,7 +69,9 @@ describe("the API 2 template", () => {
       view: { world: () => Promise.resolve({ ok: true, value: { player } }) },
     } as unknown as ModApi2;
     await plugin.start?.(mod);
-    expect(lines).toEqual(["hello from a hand-written plugin", "Known unique kills: 1"]);
+    expect(lines).toEqual(
+      logCount ? ["hello from a hand-written plugin", "Known unique kills: 1"] : ["hello from a hand-written plugin"],
+    );
   });
 
   it.each(["content", "plugin"])("checks the exported %s starter with the published SDK", async (kind) => {
@@ -74,7 +80,10 @@ describe("the API 2 template", () => {
       author: "Mod author",
       description: "A starter draft from ModForge.",
       repository: "https://github.com/example/starter",
-      ...(kind === "plugin" ? { extras: { "plugin.js": PLUGIN_TEMPLATE_API2 } } : {}),
+      ...(kind === "plugin" ? {
+        extras: { "plugin.js": PLUGIN_TEMPLATE_API2 },
+        manifestExtras: { settings: [PLUGIN_STARTER_SETTING] },
+      } : {}),
     };
     const folder = mkdtempDisposableSync(resolve("node_modules/.modforge-scaffold-"));
     try {
@@ -100,6 +109,7 @@ describe("the API 2 template", () => {
         return;
       }
       expect(check.status, check.error?.message ?? check.stdout + check.stderr).toBe(0);
+      expect(manifest.settings).toEqual([PLUGIN_STARTER_SETTING]);
 
       const entry = join(folder.path, "plugin.js");
       const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));

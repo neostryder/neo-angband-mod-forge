@@ -6,7 +6,7 @@ A mod is a folder that holds `manifest.json`, its record contributions, and any 
 
 In the Game menu, choose **Build a mod...**, create a draft, and set its id, name, author, repository, and license. The record screens add or change records. For an existing record the workshop writes field patches, and for a new one it writes the whole record. **Edit the files directly** opens the same draft as files.
 
-**Start a plugin.js** adds a typed JavaScript starter with `hooks({ settings })` and a `start(mod)` that reads the known world. The API 2.4 hook context supplies the resolved manifest settings. The starter needs no permissions to read the world and logs the character's known unique kill count if you declare and grant `state:player.read`. The manifest picks up the `plugin` facet, the `in-process` runtime, and the script's `>=2.4.0 <3.0.0` range. **Try it in the game** is unavailable once a draft has a script or a capability declaration. To test that draft, save a zip and load it with **Import a zip** on the game's Mods screen.
+**Start a plugin.js** adds a typed JavaScript starter with `hooks({ settings })` and a `start(mod)` that reads the known world. The hook reads the manifest's `log-known-unique-kills` setting, which defaults to `1` (on). Set it to `0` and reload to turn off the count. The starter needs no permissions to read the world and can log the character's known unique kill count if you declare and grant `state:player.read`. The manifest picks up the `plugin` facet, the `in-process` runtime, and the script's `>=2.4.0 <3.0.0` range. **Try it in the game** is unavailable once a draft has a script or a capability declaration. To test that draft, save a zip and load it with **Import a zip** on the game's Mods screen.
 
 ## From a folder
 

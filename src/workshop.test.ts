@@ -1292,11 +1292,15 @@ describe("editing the mod as files", () => {
       api?: string;
       runtime?: string;
       shape?: string;
+      settings?: REAL_AUTHORING.PackSetting[];
     };
     expect(manifest.facets).toContain("plugin");
     expect(manifest.facets).toContain(manifest.shape);
     expect(manifest.api).toBe(">=2.4.0 <3.0.0");
     expect(manifest.runtime).toBe("in-process");
+    expect(manifest.settings).toEqual([
+      expect.objectContaining({ id: "log-known-unique-kills", min: 0, max: 1, step: 1, default: 1, requiresReload: true }),
+    ]);
   });
 
   it("emits an API 2 mod through the game's own library", () => {
