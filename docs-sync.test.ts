@@ -143,7 +143,7 @@ describe("the local authoring documentation", () => {
   });
 
   it("transforms Core's real level-up message with tutorial 5's hook and preserves unrelated messages", () => {
-    const contribution = example("05-hook-behaviour.md").hooks?.({ id: "my-code-mod", flags: {} });
+    const contribution = example("05-hook-behaviour.md").hooks?.({ id: "my-code-mod", flags: {} , settings: {}});
     const hooks = Core.composeModHooks([{ messageText: contribution?.messageText! }]);
     const player = Core.blankPlayer({} as Core.PlayerRace, {} as Core.PlayerClass, { name: "test", count: 0, slots: [] });
     player.expFactor = 100;
@@ -157,8 +157,8 @@ describe("the local authoring documentation", () => {
 
   it("registers tutorial 6's hook only when the option is on", () => {
     const plugin = example("06-add-an-option.md");
-    expect(plugin.hooks?.({ id: "my-option-mod", flags: {} })).toEqual({});
-    const contribution = plugin.hooks?.({ id: "my-option-mod", flags: { "my-option-mod.congratulate": true } });
+    expect(plugin.hooks?.({ id: "my-option-mod", flags: {} , settings: {}})).toEqual({});
+    const contribution = plugin.hooks?.({ id: "my-option-mod", flags: { "my-option-mod.congratulate": true } , settings: {}});
     const hooks = Core.composeModHooks([{ messageText: contribution?.messageText! }]);
     expect(hooks?.messageText?.("Welcome to level 2.")).toBe("Congratulations! Welcome to level 2.");
   });
