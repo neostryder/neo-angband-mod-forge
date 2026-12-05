@@ -125,7 +125,7 @@ For an artifact that does something when activated, set `act` and `time`, with n
 
 - An artifact is a set of changes over an existing item, so the record names a `base-object` and the rest is mostly numbers.
 - Its `name` is half a name, without the `&` and `~` an ordinary item's name uses.
-- A wrong `tval` gets reported. A wrong `sval` builds the artifact on an invented placeholder base, because the base game needs that behavior for the Phial. Copy the sval.
+- The game reports a wrong `tval` or `sval`. A wrong `sval` still builds the artifact on a placeholder base, as the base game does for the Phial. Copy the `sval` from `object.json`.
 - Use `add` over `set` when you adjust a number the base game owns.
 
 ## Sample mod
