@@ -6,7 +6,7 @@ A mod is a folder that holds `manifest.json`, its record contributions, and any 
 
 In the Game menu, choose **Build a mod...**, create a draft, and set its id, name, author, repository, and license. The record screens add or change records. For an existing record the workshop writes field patches, and for a new one it writes the whole record. **Edit the files directly** opens the same draft as files.
 
-**Start a plugin.js** adds an API 2 entry template. The emitted manifest then gains the `plugin` facet, the `in-process` runtime, and the API range read from the script. **Try it in the game** is unavailable once a draft has a script or a capability declaration. To test that draft, save a zip and load it with **Import a zip** on the game's Mods screen.
+**Start a plugin.js** adds a typed JavaScript starter with `hooks({ settings })` and a `start(mod)` that reads the known world. The API 2.4 hook context supplies the resolved manifest settings. The starter needs no permissions to read the world and logs the character's known unique kill count if you declare and grant `state:player.read`. The manifest picks up the `plugin` facet, the `in-process` runtime, and the script's `>=2.4.0 <3.0.0` range. **Try it in the game** is unavailable once a draft has a script or a capability declaration. To test that draft, save a zip and load it with **Import a zip** on the game's Mods screen.
 
 ## From a folder
 
@@ -20,9 +20,9 @@ my-mod/
   tiles/orc.png
 ```
 
-Only a code mod needs `plugin.js`. A mod with both records and code declares `content` and `plugin` in `data.facets` and names its primary facet in `data.shape`. Code runs with `data.runtime: "in-process"` and `data.api: ">=2.0.0 <3.0.0"`. A content-only mod uses `data.runtime: "data"` and `data.api: "*"`. The examples target SDK 1.23.0-beta.4, which carries mod API 2.1.0. The starter and examples read no 2.1 fields, so they keep `>=2.0.0 <3.0.0`.
+Only a code mod needs `plugin.js`. A mod with both records and code declares `content` and `plugin` in `data.facets` and names its primary facet in `data.shape`. For the example below, declare `data.runtime: "in-process"` and `data.api: ">=2.0.0 <3.0.0"`. The game runs public API 2 code in a Worker. A content-only mod uses `data.runtime: "data"` and `data.api: "*"`. The installed SDK 1.23.0-beta.5 carries mod API 2.7.0. Declare the lowest API version the script uses.
 
-The entry module default-exports an API 2 definition. The host passes the API root to `start`, and hooks receive only `{ id, flags }`. A hook returns its answer synchronously. Calls on domains such as `view` return promises of results, so check `ok` before you read `value`.
+The entry module default-exports an API 2 definition. The host passes the API root to `start`. Hooks return their answers synchronously and receive the mod's id and flags, with resolved settings since API 2.4. Calls on domains such as `view` return promises of results, so check `ok` before you read `value`.
 
 ```js
 export default {

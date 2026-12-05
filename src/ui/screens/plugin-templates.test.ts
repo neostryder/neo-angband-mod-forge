@@ -1,46 +1,35 @@
 /**
- * The two scripts the file screen starts `plugin.js` from, run rather than read.
- *
- * Each template is the first code an author sees, so each has to be a definition
- * the game accepts for the API it names: the API 1 one hands back hooks, and the
- * API 2 one names the API 2 range and handles a refused call without throwing.
+ * The file editor's starter must survive the same export and checks as a mod.
  */
 
+import { spawnSync } from "node:child_process";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { apiRangeVerdict, MOD_API2_DEFAULT_RANGE } from "@rpgm-tools/neo-angband-mod-sdk";
-import type { Api2Result, ModApi2 } from "@rpgm-tools/neo-angband-mod-sdk";
+import * as sdk from "@rpgm-tools/neo-angband-mod-sdk";
+import type { Api2ModDefinition, Api2Result, ModApi2 } from "@rpgm-tools/neo-angband-mod-sdk";
+import { emitDraft } from "../../model/build.js";
+import { newDraft } from "../../model/draft.js";
 import { scriptApi } from "../../model/manifest-doc.js";
-import { PLUGIN_TEMPLATE, PLUGIN_TEMPLATE_API2 } from "./files.js";
+import { PLUGIN_TEMPLATE_API2 } from "./files.js";
 
 /** The template's default export, evaluated the way a module body would be. */
-function definition(source: string): Record<string, unknown> {
+function definition(source: string): Api2ModDefinition {
   expect(source).toContain("export default {");
   const body = source.replace("export default {", "return {");
-  return (new Function(body) as () => Record<string, unknown>)();
+  return (new Function(body) as () => Api2ModDefinition)();
 }
 
-describe("the API 1 template", () => {
-  it("declares api 1 and hands back hooks", () => {
-    const plugin = definition(PLUGIN_TEMPLATE);
-    expect(plugin["api"]).toBe(1);
-    const lines: string[] = [];
-    const hooks = (plugin["hooks"] as (ctx: { log: (m: string) => void }) => unknown)({ log: (m) => lines.push(m) });
-    expect(hooks).toEqual({});
-    expect(lines).toEqual(["hello from a hand-written plugin"]);
-  });
-
-  it("does not point an author at the engine instance", () => {
-    expect(PLUGIN_TEMPLATE).not.toContain("ctx.core");
-  });
-});
-
 describe("the API 2 template", () => {
-  it("names a range the API 2 host accepts, and the manifest reads the same range", () => {
+  it("declares API 2.4 as the floor for the hook settings record", () => {
     const plugin = definition(PLUGIN_TEMPLATE_API2);
-    expect(plugin["api"]).toBe(MOD_API2_DEFAULT_RANGE);
-    expect(apiRangeVerdict(plugin["api"] as string).ok).toBe(true);
-    expect(scriptApi(PLUGIN_TEMPLATE_API2).range).toBe(MOD_API2_DEFAULT_RANGE);
-    expect(PLUGIN_TEMPLATE_API2).not.toContain("ctx.");
+    expect(plugin.api).toBe(">=2.4.0 <3.0.0");
+    expect(sdk.apiRangeVerdict(plugin.api, "2.3.0").ok).toBe(false);
+    expect(sdk.apiRangeVerdict(plugin.api, "2.4.0").ok).toBe(true);
+    expect(sdk.apiRangeVerdict(plugin.api).ok).toBe(true);
+    expect(scriptApi(PLUGIN_TEMPLATE_API2).range).toBe(plugin.api);
+    expect(plugin.hooks?.({ id: "starter", flags: {}, settings: { example: 3 } })).toEqual({});
   });
 
   it("logs and stops when the world cannot be read, instead of throwing", async () => {
@@ -51,19 +40,82 @@ describe("the API 2 template", () => {
       meta: { log: (m: string) => lines.push(m) },
       view: { world: () => Promise.resolve(refused) },
     } as unknown as ModApi2;
-    await (plugin["start"] as (m: ModApi2) => Promise<void>)(mod);
+    await plugin.start?.(mod);
     expect(lines).toEqual(["no world to read yet: unavailable"]);
-    expect(() => (plugin["stop"] as () => void)()).not.toThrow();
+    expect(() => plugin.stop?.()).not.toThrow();
   });
 
-  it("logs its greeting once the world answers", async () => {
+  it("logs its greeting when the world answers without a player view", async () => {
     const plugin = definition(PLUGIN_TEMPLATE_API2);
     const lines: string[] = [];
     const mod = {
       meta: { log: (m: string) => lines.push(m) },
-      view: { world: () => Promise.resolve({ ok: true, value: {} }) },
+      view: { world: () => Promise.resolve({ ok: true, value: { player: null } }) },
     } as unknown as ModApi2;
-    await (plugin["start"] as (m: ModApi2) => Promise<void>)(mod);
+    await plugin.start?.(mod);
     expect(lines).toEqual(["hello from a hand-written plugin"]);
+  });
+
+  it("logs the known unique kill count when the world includes the player view", async () => {
+    const plugin = definition(PLUGIN_TEMPLATE_API2);
+    const lines: string[] = [];
+    const player = { slainUniques: [{ raceIndex: 1, name: "Grip" }] };
+    const mod = {
+      meta: { log: (m: string) => lines.push(m) },
+      view: { world: () => Promise.resolve({ ok: true, value: { player } }) },
+    } as unknown as ModApi2;
+    await plugin.start?.(mod);
+    expect(lines).toEqual(["hello from a hand-written plugin", "Known unique kills: 1"]);
+  });
+
+  it.each(["content", "plugin"])("checks the exported %s starter with the published SDK", async (kind) => {
+    const draft = {
+      ...newDraft("starter", "1.23.0-beta.5", "2026-12-04T00:00:00.000Z"),
+      author: "Mod author",
+      description: "A starter draft from ModForge.",
+      repository: "https://github.com/example/starter",
+      ...(kind === "plugin" ? { extras: { "plugin.js": PLUGIN_TEMPLATE_API2 } } : {}),
+    };
+    const folder = mkdtempDisposableSync(resolve("node_modules/.modforge-scaffold-"));
+    try {
+      const files = emitDraft(sdk, draft);
+      for (const file of files) writeFileSync(join(folder.path, file.path), file.contents);
+      const manifest = sdk.validateManifest(JSON.parse(readFileSync(join(folder.path, "manifest.json"), "utf8")));
+      expect(manifest.id).toBe(draft.id);
+
+      const checker = fileURLToPath(new URL(
+        "./bin/neo-angband-mod-check.mjs",
+        import.meta.resolve("@rpgm-tools/neo-angband-mod-sdk/package.json"),
+      ));
+      const check = spawnSync(process.execPath, [checker, folder.path, "--json"], { encoding: "utf8", windowsHide: true });
+      if (kind === "content") {
+        expect(files.map((file) => file.path)).toEqual(["manifest.json"]);
+        expect(manifest.runtime).toBe("data");
+        // SDK beta.5's standards check validates schema 2 fields again as a bare schema 1 manifest.
+        expect(check.status, check.error?.message ?? check.stdout + check.stderr).toBe(1);
+        const report = JSON.parse(check.stdout) as sdk.ModFindingReport;
+        expect(report.findings.filter((finding) => finding.severity === "block")).toEqual([
+          expect.objectContaining({ rule: "checks/manifest-fields", message: expect.stringContaining('runtime must be "in-process" or "worker"') }),
+        ]);
+        return;
+      }
+      expect(check.status, check.error?.message ?? check.stdout + check.stderr).toBe(0);
+
+      const entry = join(folder.path, "plugin.js");
+      const tsc = fileURLToPath(new URL("./bin/tsc", import.meta.resolve("typescript/package.json")));
+      const typecheck = spawnSync(
+        process.execPath,
+        [tsc, "--ignoreConfig", "--allowJs", "--checkJs", "--noEmit", "--strict", "--skipLibCheck",
+          "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler", entry],
+        { encoding: "utf8", windowsHide: true },
+      );
+      expect(typecheck.status, typecheck.error?.message ?? typecheck.stdout + typecheck.stderr).toBe(0);
+
+      const { default: plugin } = await import(/* @vite-ignore */ pathToFileURL(entry).href) as { default: Api2ModDefinition };
+      expect(plugin.api).toBe(manifest.api);
+      expect(plugin.start).toBeTypeOf("function");
+    } finally {
+      folder.remove();
+    }
   });
 });

@@ -23,7 +23,7 @@ import type { WorkshopHandle } from "./workshop.js";
 import type { BuilderCtx } from "./host/context.js";
 import { STUB_AUTHORING } from "./host/authoring-stub.js";
 import { STUB_RECORDS } from "./host/stub-content.js";
-import { API1_RANGE, API2_RANGE, manifestFields } from "./model/manifest-doc.js";
+import { manifestFields } from "./model/manifest-doc.js";
 
 /** An emitted manifest's fields under the names a draft keeps, whichever schema the emitter wrote. */
 function readManifest(text: string | undefined): Record<string, unknown> {
@@ -1270,17 +1270,23 @@ describe("editing the mod as files", () => {
     expect(screenText()).toContain("from the editor");
   });
 
-  it("starts a plugin entry point and declares it in the manifest", () => {
+  it.each(["starter button", "file name"])("starts a plugin entry point from the %s and declares it in the manifest", (route) => {
     walkToAMod("code-mod");
     control("Edit the files directly").click();
-    control("Start a plugin.js").click();
+    if (route === "starter button") {
+      control("Start a plugin.js").click();
+    } else {
+      const name = shadow().querySelector<HTMLInputElement>('input[placeholder="lib/dice.js"]');
+      if (!name) throw new Error("no new file name field");
+      type(name, "plugin.js");
+      control("Add it").click();
+    }
 
     const area = shadow().querySelector<HTMLTextAreaElement>("textarea.mb-ed-area");
     expect(area?.value).toContain("export default");
+    expect(screenText()).toContain("A new plugin.js needs mod API 2.4");
+    expect(buttonNames()).not.toContain("Start an API 1 plugin.js");
 
-    /* The keys the host needs before it will import a plugin, all written,
-     * because the plugin facet alone is a mod that installs and does nothing.
-     * The template the button starts from is the API 2 one, which the game runs from 1.23.0-beta.1. */
     const manifest = readManifest(openFile("manifest.json").value) as {
       facets?: string[];
       api?: string;
@@ -1289,22 +1295,8 @@ describe("editing the mod as files", () => {
     };
     expect(manifest.facets).toContain("plugin");
     expect(manifest.facets).toContain(manifest.shape);
-    expect(manifest.api).toBe(API2_RANGE);
+    expect(manifest.api).toBe(">=2.4.0 <3.0.0");
     expect(manifest.runtime).toBe("in-process");
-  });
-
-  it("starts an API 1 entry point on request, and says which API a new script uses", () => {
-    walkToAMod("api1-mod");
-    control("Edit the files directly").click();
-    expect(screenText()).toContain("A new plugin.js is written for mod API 2");
-    control("Start an API 1 plugin.js").click();
-
-    const area = shadow().querySelector<HTMLTextAreaElement>("textarea.mb-ed-area");
-    expect(area?.value).toContain("api: 1,");
-    expect(area?.value).not.toContain("ctx.core");
-
-    const manifest = readManifest(openFile("manifest.json").value) as { api?: string };
-    expect(manifest.api).toBe(API1_RANGE);
   });
 
   it("emits an API 2 mod through the game's own library", () => {
@@ -1325,7 +1317,7 @@ describe("editing the mod as files", () => {
       data?: { api?: string; runtime?: string };
     };
     expect(doc.schemaVersion).toBe(2);
-    expect(doc.data?.api).toBe(API2_RANGE);
+    expect(doc.data?.api).toBe(">=2.4.0 <3.0.0");
     expect(doc.data?.runtime).toBe("in-process");
     control("Review it").click();
     /* The game's library accepts the folder, and the review screen says the mod needs a
