@@ -10,7 +10,7 @@ A generated manifest is a schema 2 document with an `api` range. The file screen
 
 The workshop's authoring loop has API 2 calls for the authoring library, the composed records, the debug commands, loading a mod for one session, reloading into it, and a page to draw on. Forking from a repository still lacks a read-only file seam. The published SDK builder also accepts only one base pack, so review reports `project/unloadable` for dependencies on another installed mod. [ENGINE_SEAMS.md](ENGINE_SEAMS.md) records those limits.
 
-SDK 1.23.0-beta.5 publishes mod API 2.7.0. The starter reads `slainUniques` from API 2.1 and `context.settings` from API 2.4. Its floor is `>=2.4.0 <3.0.0`. The workshop's own API range is `>=2.0.0 <3.0.0`.
+SDK 1.23.0-beta.6 publishes mod API 2.8.0. The starter reads `slainUniques` from API 2.1 and `context.settings` from API 2.4. Its floor is `>=2.4.0 <3.0.0`. The workshop's own API range is `>=2.0.0 <3.0.0`.
 
 ## From API 1 to API 2
 
