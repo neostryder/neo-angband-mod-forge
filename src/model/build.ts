@@ -10,7 +10,7 @@
  * changes applied. So checking the draft on its own would miss exactly the class
  * of mistake that matters: a patch whose target does not exist, a new record that
  * collides with an existing identity, a reference to something no loaded pack
- * defines. The project builder takes a base pack and composes against it, which
+ * defines. The project builder takes base packs and composes against them, which
  * is why `basePacks` below exists and why it bothers to attribute records to the
  * pack that owns them.
  */
@@ -108,7 +108,7 @@ export function entrySource(draft: Draft): string | undefined {
  * silently does nothing.
  */
 export function basePacks(api: AuthoringApi, records: ComposedRecords): LoadedPack[] {
-  const byOwner = new Map<string, Record<string, JsonRecord[]>>();
+  const byOwner = new Map<string, Record<string, JsonRecord[]>>([["core", {}]]);
   for (const [file, list] of Object.entries(records)) {
     for (const record of list) {
       const owner = ownerOf(api, record);
@@ -141,19 +141,14 @@ export function basePacks(api: AuthoringApi, records: ComposedRecords): LoadedPa
 
 /**
  * Compose the draft onto the game and return the verdict.
- *
- * The base packs are merged into ONE pack for the project builder, because its
- * `build` takes a single base. Merging them here rather than in `basePacks` keeps
- * the attribution available to callers that want it - the base-picker screen uses
- * it to mark a row as another mod's - while giving `build` the shape it wants.
  */
 export function buildDraft(api: AuthoringApi, draft: Draft, records: ComposedRecords): ProjectBuild {
   const project = api.modProject(manifestFor(draft));
   for (const field of draft.fields) project.declareField(field);
   addChanges(project, draft.changes);
   for (const section of draft.sections ?? []) addChanges(project.section?.(section.id) ?? project, section.changes);
-  const merged = mergeBase(basePacks(api, records));
-  const built = project.build(merged);
+  const installedPacks = basePacks(api, records).filter((pack) => pack.manifest.id !== draft.id);
+  const built = project.build(installedPacks);
   if (built.composed === undefined) return built;
 
   /* ModProject runs the install-time pack checker. checkRecords is the authoring
@@ -198,21 +193,6 @@ function distinctFindings(findings: readonly AuthoringFinding[]): readonly Autho
       return true;
     }),
   );
-}
-
-function mergeBase(packs: readonly LoadedPack[]): LoadedPack {
-  const files: Record<string, FileContribution> = {};
-  for (const pack of packs) {
-    for (const [file, contribution] of Object.entries(pack.files)) {
-      const into = files[file];
-      if (into) into.records = [...(into.records ?? []), ...(contribution.records ?? [])];
-      else files[file] = { records: [...(contribution.records ?? [])] };
-    }
-  }
-  return {
-    manifest: { id: "core", name: "core", version: "0.0.0", shape: "content" },
-    files,
-  };
 }
 
 /**

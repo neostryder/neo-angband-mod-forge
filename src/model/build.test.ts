@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync } from "fflate";
 import * as sdk from "@rpgm-tools/neo-angband-mod-sdk";
-import type { AuthoringApi } from "../host/authoring.js";
+import type { AuthoringApi, JsonRecord } from "../host/authoring.js";
 import { STUB_AUTHORING } from "../host/authoring-stub.js";
 import { STUB_RECORDS } from "../host/stub-content.js";
 import { basePacks, buildDraft, emitDraft, manifestFor, zipDraft } from "./build.js";
@@ -206,11 +206,24 @@ describe("the published authoring library", () => {
     expect(build.findings.some((finding) => finding.rule === "reference/dangling" && finding.message.includes("aunt"))).toBe(true);
   });
 
-  it("reports the published builder's single-base limit for a dependency on another mod", () => {
-    const records = { monster: [{ name: "mod wolf", "hit-points": 30, $from: { owner: "wolves" } }] };
+  it("previews a draft patch against a record added by an installed mod", () => {
     const draft = draftWith([{ kind: "patch", file: "monster", ref: "wolves:mod-wolf", ops: [{ op: "add", path: "hit-points", value: 5 }] }]);
+    const records = {
+      ...STUB_RECORDS,
+      monster: [
+        ...(STUB_RECORDS.monster ?? []),
+        { name: "mod wolf", base: "canine", color: "u", "hit-points": 30, $from: { owner: "wolves" } },
+        { name: "previous draft wolf", $from: { owner: draft.id } },
+      ],
+    };
     const build = buildDraft(publishedApi, draft, records);
-    expect(build.ok).toBe(false);
-    expect(build.findings).toContainEqual(expect.objectContaining({ rule: "project/unloadable", message: expect.stringContaining("wolves") }));
+    expect(build.findings.filter((finding) => finding.level === "error")).toEqual([]);
+    expect(build.ok).toBe(true);
+    expect(build.problems).toEqual([]);
+    const wolf = build.composed?.["monster"]?.find((record) => (record as JsonRecord).name === "mod wolf");
+    expect(wolf).toMatchObject({
+      name: "mod wolf", "hit-points": 35, $from: { owner: "wolves", modifiedBy: [draft.id] },
+    });
+    expect(build.composed?.["monster"]).not.toContainEqual(expect.objectContaining({ name: "previous draft wolf" }));
   });
 });
