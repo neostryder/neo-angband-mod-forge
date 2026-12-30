@@ -24,6 +24,8 @@ were not retagged.
 
 ## [Unreleased]
 
+## [1.5.0-beta.3] - 2026-12-30
+
 ### Changed
 
 - [Visible] [Compatibility] ModForge requires Neo Angband Core 1.23.0-beta.10 or newer.
