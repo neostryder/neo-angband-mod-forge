@@ -97,18 +97,14 @@ describe("the API 2 template", () => {
         import.meta.resolve("@rpgm-tools/neo-angband-mod-sdk/package.json"),
       ));
       const check = spawnSync(process.execPath, [checker, folder.path, "--json"], { encoding: "utf8", windowsHide: true });
+      expect(check.status, check.error?.message ?? check.stdout + check.stderr).toBe(0);
+      const report = JSON.parse(check.stdout) as sdk.ModFindingReport;
+      expect(report.findings.filter((finding) => finding.severity === "block")).toEqual([]);
       if (kind === "content") {
         expect(files.map((file) => file.path)).toEqual(["manifest.json"]);
         expect(manifest.runtime).toBe("data");
-        // SDK beta.5's standards check validates schema 2 fields again as a bare schema 1 manifest.
-        expect(check.status, check.error?.message ?? check.stdout + check.stderr).toBe(1);
-        const report = JSON.parse(check.stdout) as sdk.ModFindingReport;
-        expect(report.findings.filter((finding) => finding.severity === "block")).toEqual([
-          expect.objectContaining({ rule: "checks/manifest-fields", message: expect.stringContaining('runtime must be "in-process" or "worker"') }),
-        ]);
         return;
       }
-      expect(check.status, check.error?.message ?? check.stdout + check.stderr).toBe(0);
       expect(manifest.settings).toEqual([PLUGIN_STARTER_SETTING]);
 
       const entry = join(folder.path, "plugin.js");

@@ -24,6 +24,10 @@ were not retagged.
 
 ## [Unreleased]
 
+### Changed
+
+- [Visible] [Compatibility] ModForge requires Neo Angband Core 1.23.0-beta.10 or newer.
+
 ### Fixed
 
 - [Visible] [Compatibility] ModForge can now preview and validate draft patches to records added by installed mods. Previews group composed record data by owner pack ID and pass each group to the Mod SDK as a separate pack. Mod manifests and version numbers are not read for these previews.
