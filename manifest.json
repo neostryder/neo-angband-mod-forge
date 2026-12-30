@@ -8,8 +8,8 @@
     "api": ">=2.0.0 <3.0.0",
     "runtime": "in-process",
     "engine": {
-      "range": ">=1.23.0-beta.6",
-      "because": "The workshop needs the game build that runs mod API 2 definitions from a mod folder, and the authoring, session and debug seams it hands to a first-party mod."
+      "range": ">=1.23.0-beta.10",
+      "because": "ModForge requires Core 1.23.0-beta.10 for the Mod SDK build method that accepts multiple loaded packs, which it uses to validate draft patches against records added by other installed mods."
     },
     "dependencies": {
       "required": {
