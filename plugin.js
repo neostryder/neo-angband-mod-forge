@@ -1255,14 +1255,18 @@ var StubProject = class {
     }
     return out;
   }
-  build(core) {
+  build(base = []) {
     const manifest = this.manifest();
     const files = this.emit();
     const findings = [];
     const problems = [];
     const composed = {};
-    for (const [file, contribution] of Object.entries(core?.files ?? {})) {
-      composed[file] = [...(contribution.records ?? []).map((r) => clone(r))];
+    const packs = "manifest" in base ? [base] : base;
+    for (const pack of packs) {
+      for (const [file, contribution] of Object.entries(pack.files)) {
+        const records = composed[file] ??= [];
+        for (const record of contribution.records ?? []) records.push(clone(record));
+      }
     }
     const mine = {};
     for (const [file, contribution] of this.files) {
@@ -1300,7 +1304,7 @@ var StubProject = class {
       mine[file] = added;
     }
     findings.push(...checkRecords(mine, composed));
-    if (core === void 0) {
+    if (packs.length === 0) {
       findings.unshift({
         level: "hint",
         file: "manifest",
@@ -2152,7 +2156,7 @@ function entrySource(draft) {
   return typeof entry === "string" ? entry : void 0;
 }
 function basePacks(api, records) {
-  const byOwner = /* @__PURE__ */ new Map();
+  const byOwner = /* @__PURE__ */ new Map([["core", {}]]);
   for (const [file, list] of Object.entries(records)) {
     for (const record of list) {
       const owner = ownerOf(api, record);
@@ -2187,8 +2191,8 @@ function buildDraft(api, draft, records) {
   for (const field of draft.fields) project.declareField(field);
   addChanges(project, draft.changes);
   for (const section of draft.sections ?? []) addChanges(project.section?.(section.id) ?? project, section.changes);
-  const merged = mergeBase(basePacks(api, records));
-  const built = project.build(merged);
+  const installedPacks = basePacks(api, records).filter((pack) => pack.manifest.id !== draft.id);
+  const built = project.build(installedPacks);
   if (built.composed === void 0) return built;
   const all = composedRecordObjects(built.composed);
   const subject = {};
@@ -2225,20 +2229,6 @@ function distinctFindings(findings) {
       return true;
     })
   );
-}
-function mergeBase(packs) {
-  const files = {};
-  for (const pack of packs) {
-    for (const [file, contribution] of Object.entries(pack.files)) {
-      const into = files[file];
-      if (into) into.records = [...into.records ?? [], ...contribution.records ?? []];
-      else files[file] = { records: [...contribution.records ?? []] };
-    }
-  }
-  return {
-    manifest: { id: "core", name: "core", version: "0.0.0", shape: "content" },
-    files
-  };
 }
 function emitDraft(api, draft) {
   const project = api.modProject(manifestFor(draft));

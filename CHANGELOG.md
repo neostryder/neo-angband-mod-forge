@@ -24,6 +24,10 @@ were not retagged.
 
 ## [Unreleased]
 
+### Fixed
+
+- [Visible] [Compatibility] ModForge can now preview and validate draft patches to records added by installed mods. Previews group composed record data by owner pack ID and pass each group to the Mod SDK as a separate pack. Mod manifests and version numbers are not read for these previews.
+
 ## [1.5.0-beta.2] - 2026-12-29
 
 ### Added

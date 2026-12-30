@@ -262,7 +262,7 @@ export interface ProjectLike {
   manifest(): PackManifest;
   toPack(): LoadedPack;
   emit(): EmittedFile[];
-  build(core?: LoadedPack): ProjectBuild;
+  build(base?: LoadedPack | readonly LoadedPack[]): ProjectBuild;
 }
 
 /**

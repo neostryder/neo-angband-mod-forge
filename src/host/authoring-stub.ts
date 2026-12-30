@@ -633,7 +633,7 @@ class StubProject implements ProjectLike {
     return out;
   }
 
-  build(core?: LoadedPack): ProjectBuild {
+  build(base: LoadedPack | readonly LoadedPack[] = []): ProjectBuild {
     const manifest = this.manifest();
     const files = this.emit();
     const findings: AuthoringFinding[] = [];
@@ -642,8 +642,12 @@ class StubProject implements ProjectLike {
     /* Compose onto the base the same way round the engine does: the base's
      * records first, then this project's additions and patches. */
     const composed: Record<string, JsonRecord[]> = {};
-    for (const [file, contribution] of Object.entries(core?.files ?? {})) {
-      composed[file] = [...(contribution.records ?? []).map((r) => clone(r))];
+    const packs = "manifest" in base ? [base] : base;
+    for (const pack of packs) {
+      for (const [file, contribution] of Object.entries(pack.files)) {
+        const records = (composed[file] ??= []);
+        for (const record of contribution.records ?? []) records.push(clone(record));
+      }
     }
     const mine: Record<string, JsonRecord[]> = {};
     for (const [file, contribution] of this.files) {
@@ -682,7 +686,7 @@ class StubProject implements ProjectLike {
     }
 
     findings.push(...checkRecords(mine, composed));
-    if (core === undefined) {
+    if (packs.length === 0) {
       findings.unshift({
         level: "hint",
         file: "manifest",
