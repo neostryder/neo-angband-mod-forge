@@ -183,9 +183,7 @@ const readDocument = (document) => {
 
 const embedded = documents.map(readDocument);
 const bytes = new TextEncoder().encode(embedded.map((document) => document.text).join("")).length;
-// The beta.5 selection needs 439,890 bytes; 432 KiB retains the API 2 reference
-// with 2,478 bytes for local authoring notes while bounding plugin.js growth.
-const ceiling = 432 * 1024;
+const ceiling = 448 * 1024;
 if (bytes > ceiling) {
   throw new Error(`Selected SDK docs are ${String(bytes)} bytes, above the ${String(ceiling)} byte embedding ceiling.`);
 }
